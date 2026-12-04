@@ -16,7 +16,7 @@ It is made for developers who test their apps by hand. A bug shows up, and a scr
 3. Click the icon and drag the slider to choose how many seconds to keep (0 to 300). At 0, recording is off.
 4. When you want a clip, press **Control + Option + Command + C**, or click **Clip the Last … s** in the menu. You can change the shortcut in Settings.
 
-The clip is saved as an MP4 file in `Movies/dejaVu`, shown in Finder, and copied to the clipboard, so you can paste it straight into a pull request or a chat. Both of those last two actions can be turned off in the menu.
+The clip is saved as an MP4 file in `Movies/dejaVu` (you can pick another folder in Settings), shown in Finder, and copied to the clipboard, so you can paste it straight into a pull request or a chat. Both of those last two actions can be turned off in the menu.
 
 ## Choosing what to record
 
@@ -41,6 +41,7 @@ In the menu:
 | The Mac's sound | On or off |
 | Microphone | On or off, and which microphone (needs macOS 15 or newer) |
 | Shortcut | Click the button, then press the keys you want for saving a clip |
+| Clips folder | Click the button, then choose the folder where clips are saved |
 
 Changing a video or audio setting, or what to record, restarts recording. The seconds recorded so far are thrown away.
 

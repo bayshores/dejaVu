@@ -10,6 +10,11 @@ final class SettingsWindowController: NSWindowController {
     /// Called with true when the user starts typing a new shortcut, false when done.
     var onShortcutRecording: ((Bool) -> Void)?
 
+    /// Called when the user picks another folder for saved clips.
+    var onFolderChange: ((URL) -> Void)?
+
+    private var folder: URL
+    private let folderButton = NSButton(title: "", target: nil, action: nil)
     private var shortcut: Shortcut
     private var keyMonitor: Any?
     private let shortcutButton = NSButton(title: "", target: nil, action: nil)
@@ -34,11 +39,12 @@ final class SettingsWindowController: NSWindowController {
     private let microphoneBox = NSButton(checkboxWithTitle: "Record a microphone", target: nil, action: nil)
     private let microphonePopup = NSPopUpButton()
 
-    init(settings: CaptureSettings, shortcut: Shortcut) {
+    init(settings: CaptureSettings, shortcut: Shortcut, folder: URL) {
         self.settings = settings
+        self.folder = folder
         self.shortcut = shortcut
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 470),
+            contentRect: NSRect(x: 0, y: 0, width: 460, height: 540),
             styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "dejaVu Settings"
         window.isReleasedWhenClosed = false
@@ -70,7 +76,7 @@ final class SettingsWindowController: NSWindowController {
         }
 
         let note = NSTextField(wrappingLabelWithString:
-            "Changing a setting restarts recording, so the seconds recorded so far are thrown away.")
+            "Changing a video or audio setting restarts recording, so the seconds recorded so far are thrown away.")
         note.textColor = .secondaryLabelColor
         note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         note.preferredMaxLayoutWidth = 400
@@ -88,6 +94,8 @@ final class SettingsWindowController: NSWindowController {
             [label("Microphone:"), microphonePopup],
             [header("Shortcut"), NSGridCell.emptyContentView],
             [label("Save a clip:"), shortcutButton],
+            [header("Clips"), NSGridCell.emptyContentView],
+            [label("Save clips to:"), folderButton],
             [note, NSGridCell.emptyContentView],
         ])
         grid.column(at: 0).xPlacement = .trailing
@@ -95,9 +103,10 @@ final class SettingsWindowController: NSWindowController {
         grid.columnSpacing = 10
         grid.row(at: 6).topPadding = 14
         grid.row(at: 10).topPadding = 14
-        grid.row(at: 12).topPadding = 10
+        grid.row(at: 12).topPadding = 14
+        grid.row(at: 14).topPadding = 10
         // The headers and the note are left aligned and may run across both columns.
-        for row in [0, 6, 10, 12] {
+        for row in [0, 6, 10, 12, 14] {
             grid.row(at: row).mergeCells(in: NSRange(location: 0, length: 2))
             grid.cell(atColumnIndex: 0, rowIndex: row).xPlacement = .leading
         }
@@ -119,6 +128,14 @@ final class SettingsWindowController: NSWindowController {
         shortcutButton.toolTip = "Click, then press the keys you want. Esc cancels."
         shortcutButton.title = shortcut.display
         window?.delegate = self
+
+        folderButton.bezelStyle = .rounded
+        folderButton.target = self
+        folderButton.action = #selector(chooseFolder)
+        folderButton.toolTip = "Click to choose the folder where clips are saved."
+        folderButton.lineBreakMode = .byTruncatingMiddle
+        folderButton.widthAnchor.constraint(lessThanOrEqualToConstant: 280).isActive = true
+        showFolder()
 
         if #unavailable(macOS 15.0) {
             microphoneBox.isEnabled = false
@@ -188,6 +205,30 @@ final class SettingsWindowController: NSWindowController {
             }
         } else {
             onChange?(settings)
+        }
+    }
+
+    // MARK: - Clips folder
+
+    private func showFolder() {
+        // Show "~" instead of the long path to the home folder.
+        folderButton.title = (folder.path as NSString).abbreviatingWithTildeInPath
+    }
+
+    @objc private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Save Clips Here"
+        panel.directoryURL = FileManager.default.fileExists(atPath: folder.path) ? folder : folder.deletingLastPathComponent()
+        guard let window else { return }
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard let self, response == .OK, let chosen = panel.url else { return }
+            self.folder = chosen
+            self.showFolder()
+            self.onFolderChange?(chosen)
         }
     }
 

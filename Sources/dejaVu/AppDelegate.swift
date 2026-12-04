@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         static let seconds = "bufferSeconds"
         static let reveal = "revealInFinder"
         static let copy = "copyToClipboard"
+        static let folder = "clipsFolder"
     }
 
     private let defaults = UserDefaults.standard
@@ -37,9 +38,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { defaults.set(newValue, forKey: Key.seconds) }
     }
 
+    /// Where clips are saved. `Movies/dejaVu` until the user picks a folder in Settings.
     private var clipsFolder: URL {
-        FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("dejaVu", isDirectory: true)
+        get {
+            if let path = defaults.string(forKey: Key.folder), !path.isEmpty {
+                return URL(fileURLWithPath: path, isDirectory: true)
+            }
+            return FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("dejaVu", isDirectory: true)
+        }
+        set { defaults.set(newValue.path, forKey: Key.folder) }
     }
 
     // MARK: - Launch and quit
@@ -317,7 +325,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openSettings() {
         if settingsWindow == nil {
-            let controller = SettingsWindowController(settings: settings, shortcut: shortcut)
+            let controller = SettingsWindowController(settings: settings, shortcut: shortcut, folder: clipsFolder)
+            controller.onFolderChange = { [weak self] folder in self?.clipsFolder = folder }
             controller.onShortcutChange = { [weak self] newShortcut in
                 guard let self else { return }
                 self.shortcut = newShortcut
