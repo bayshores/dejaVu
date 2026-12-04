@@ -14,7 +14,7 @@ It is made for developers who test their apps by hand. A bug shows up, and a scr
 1. Start dejaVu. A clock icon appears in the menu bar.
 2. The first time, macOS asks for the **Screen Recording** permission. Allow it in System Settings → Privacy & Security → Screen & System Audio Recording.
 3. Click the icon and drag the slider to choose how many seconds to keep (0 to 300). At 0, recording is off.
-4. When you want a clip, press **Control + Option + Command + C**, or click **Clip the Last … s** in the menu.
+4. When you want a clip, press **Control + Option + Command + C**, or click **Clip the Last … s** in the menu. You can change the shortcut in Settings.
 
 The clip is saved as an MP4 file in `Movies/dejaVu`, shown in Finder, and copied to the clipboard, so you can paste it straight into a pull request or a chat. Both of those last two actions can be turned off in the menu.
 
@@ -40,8 +40,9 @@ In the menu:
 | Mouse pointer | Shown or hidden |
 | The Mac's sound | On or off |
 | Microphone | On or off, and which microphone (needs macOS 15 or newer) |
+| Shortcut | Click the button, then press the keys you want for saving a clip |
 
-Changing a setting, or what to record, restarts recording. The seconds recorded so far are thrown away.
+Changing a video or audio setting, or what to record, restarts recording. The seconds recorded so far are thrown away.
 
 ## Build it
 
@@ -77,7 +78,6 @@ Nothing leaves your Mac. The buffer is deleted when you quit dejaVu and when it 
 
 - If you resize a window while it is being recorded, the picture is scaled to the window's old size until you choose the window again.
 - A chosen window is forgotten when dejaVu restarts. It goes back to the main display.
-- The shortcut cannot be changed yet.
 
 ## License
 

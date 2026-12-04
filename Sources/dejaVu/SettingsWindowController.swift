@@ -5,6 +5,14 @@ import AppKit
 final class SettingsWindowController: NSWindowController {
     /// Called every time the user changes something.
     var onChange: ((CaptureSettings) -> Void)?
+    /// Called when the user picks a new clip shortcut.
+    var onShortcutChange: ((Shortcut) -> Void)?
+    /// Called with true when the user starts typing a new shortcut, false when done.
+    var onShortcutRecording: ((Bool) -> Void)?
+
+    private var shortcut: Shortcut
+    private var keyMonitor: Any?
+    private let shortcutButton = NSButton(title: "", target: nil, action: nil)
 
     private var settings: CaptureSettings
     private var microphones: [(id: String, name: String)] = []
@@ -26,10 +34,11 @@ final class SettingsWindowController: NSWindowController {
     private let microphoneBox = NSButton(checkboxWithTitle: "Record a microphone", target: nil, action: nil)
     private let microphonePopup = NSPopUpButton()
 
-    init(settings: CaptureSettings) {
+    init(settings: CaptureSettings, shortcut: Shortcut) {
         self.settings = settings
+        self.shortcut = shortcut
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 400),
+            contentRect: NSRect(x: 0, y: 0, width: 460, height: 470),
             styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "dejaVu Settings"
         window.isReleasedWhenClosed = false
@@ -77,15 +86,18 @@ final class SettingsWindowController: NSWindowController {
             [NSGridCell.emptyContentView, systemAudioBox],
             [NSGridCell.emptyContentView, microphoneBox],
             [label("Microphone:"), microphonePopup],
+            [header("Shortcut"), NSGridCell.emptyContentView],
+            [label("Save a clip:"), shortcutButton],
             [note, NSGridCell.emptyContentView],
         ])
         grid.column(at: 0).xPlacement = .trailing
         grid.rowSpacing = 10
         grid.columnSpacing = 10
         grid.row(at: 6).topPadding = 14
-        grid.row(at: 10).topPadding = 10
+        grid.row(at: 10).topPadding = 14
+        grid.row(at: 12).topPadding = 10
         // The headers and the note are left aligned and may run across both columns.
-        for row in [0, 6, 10] {
+        for row in [0, 6, 10, 12] {
             grid.row(at: row).mergeCells(in: NSRange(location: 0, length: 2))
             grid.cell(atColumnIndex: 0, rowIndex: row).xPlacement = .leading
         }
@@ -100,6 +112,13 @@ final class SettingsWindowController: NSWindowController {
             grid.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20),
         ])
         window?.contentView = content
+
+        shortcutButton.bezelStyle = .rounded
+        shortcutButton.target = self
+        shortcutButton.action = #selector(recordShortcut)
+        shortcutButton.toolTip = "Click, then press the keys you want. Esc cancels."
+        shortcutButton.title = shortcut.display
+        window?.delegate = self
 
         if #unavailable(macOS 15.0) {
             microphoneBox.isEnabled = false
@@ -170,5 +189,41 @@ final class SettingsWindowController: NSWindowController {
         } else {
             onChange?(settings)
         }
+    }
+
+    // MARK: - Shortcut
+
+    @objc private func recordShortcut() {
+        guard keyMonitor == nil else { return stopRecordingShortcut() }
+        shortcutButton.title = "Press the new shortcut…"
+        onShortcutRecording?(true)
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+            let plain = event.modifierFlags.intersection([.control, .option, .shift, .command]).isEmpty
+            if event.keyCode == 53, plain {  // Esc keeps the old shortcut.
+                self.stopRecordingShortcut()
+            } else if let new = Shortcut(event: event) {
+                self.shortcut = new
+                self.stopRecordingShortcut()
+                self.onShortcutChange?(new)
+            } else {
+                // A key alone cannot be a shortcut. Wait for a better one.
+                NSSound.beep()
+            }
+            return nil  // Do not pass the key press on.
+        }
+    }
+
+    private func stopRecordingShortcut() {
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        keyMonitor = nil
+        shortcutButton.title = shortcut.display
+        onShortcutRecording?(false)
+    }
+}
+
+extension SettingsWindowController: NSWindowDelegate {
+    func windowWillClose(_ notification: Notification) {
+        if keyMonitor != nil { stopRecordingShortcut() }
     }
 }

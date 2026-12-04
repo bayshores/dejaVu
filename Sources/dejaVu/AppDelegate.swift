@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var settingsWindow: SettingsWindowController?
     private var source = CaptureSource.load()
     private var settings = CaptureSettings.load()
+    private var shortcut = Shortcut.load()
     private var isClipping = false
     private var lastError: String?
 
@@ -56,16 +57,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         recorder.setRetention(seconds: Double(seconds))
         if seconds > 0 { startRecording() }
 
-        // Control + Option + Command + C clips from any app.
-        hotKey = HotKey(keyCode: kVK_ANSI_C, modifiers: controlKey | optionKey | cmdKey) { [weak self] in
-            self?.clip()
-        }
+        registerHotKey()
 
         // `.common` keeps the timer running while the menu is open.
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.refresh() }
         RunLoop.main.add(timer, forMode: .common)
         statusTimer = timer
         refresh()
+
+        // `open dejaVu.app --args --settings` opens Settings right away.
+        if CommandLine.arguments.contains("--settings") { openSettings() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -79,7 +80,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
 
-        clipItem.keyEquivalentModifierMask = [.control, .option, .command]
         menu.addItem(clipItem)
         menu.addItem(.separator())
 
@@ -212,6 +212,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - Actions
 
+    /// Turns on the shortcut that clips from any app, and shows it in the menu.
+    private func registerHotKey() {
+        hotKey = nil  // Let go of the old shortcut first.
+        let newHotKey = HotKey(keyCode: shortcut.keyCode, modifiers: shortcut.carbonModifiers) { [weak self] in
+            self?.clip()
+        }
+        hotKey = newHotKey
+        clipItem.keyEquivalent = shortcut.keyCharacter
+        clipItem.keyEquivalentModifierMask = shortcut.modifierFlags
+        lastError = newHotKey.isRegistered ? nil : "The shortcut \(shortcut.display) is taken by another app. Pick another in Settings."
+    }
+
     private func startRecording() {
         recorder.start(source: source, settings: settings)
     }
@@ -305,7 +317,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openSettings() {
         if settingsWindow == nil {
-            let controller = SettingsWindowController(settings: settings)
+            let controller = SettingsWindowController(settings: settings, shortcut: shortcut)
+            controller.onShortcutChange = { [weak self] newShortcut in
+                guard let self else { return }
+                self.shortcut = newShortcut
+                newShortcut.save()
+                self.registerHotKey()
+                self.refresh()
+            }
+            // While a new shortcut is typed, the old one must not fire.
+            controller.onShortcutRecording = { [weak self] recording in
+                guard let self else { return }
+                if recording { self.hotKey = nil } else if self.hotKey == nil { self.registerHotKey() }
+            }
             controller.onChange = { [weak self] newSettings in
                 guard let self else { return }
                 self.settings = newSettings
